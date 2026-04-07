@@ -145,12 +145,20 @@ export default function CorpDashboardClient({ corpCode }: { corpCode: string }) 
           facts,
         }),
       });
-      const json = (await res.json()) as { ok: true; text: string } | { ok: false; error: string };
-      if (!json.ok) {
-        setAnalysisErr(json.error || "AI 분석 실패");
+      const raw = await res.text();
+      const parsed = raw ? (JSON.parse(raw) as unknown) : null;
+
+      if (!parsed || typeof parsed !== "object") {
+        setAnalysisErr("AI 분석 응답을 해석할 수 없습니다.");
         return;
       }
-      setAnalysisText(json.text);
+
+      const json = parsed as { ok: boolean; text?: string; error?: string; details?: string };
+      if (!json.ok) {
+        setAnalysisErr(json.error || json.details || "AI 분석 실패");
+        return;
+      }
+      setAnalysisText(json.text ?? "");
     } catch (e) {
       setAnalysisErr(e instanceof Error ? e.message : "Unknown error");
     } finally {

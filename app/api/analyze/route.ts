@@ -85,13 +85,31 @@ export async function POST(req: Request) {
   const genai = new GoogleGenerativeAI(apiKey!.trim());
   const model = genai.getGenerativeModel({ model: modelName });
 
-  const result = await model.generateContent({
-    contents: [{ role: "user", parts: [{ text: prompt }] }],
-    generationConfig: { temperature: 0.4 },
-  });
+  try {
+    const result = await model.generateContent({
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      generationConfig: { temperature: 0.4 },
+    });
 
-  const text = result.response.text();
+    const text = result.response.text();
+    return NextResponse.json({ ok: true, model: modelName, text });
+  } catch (e) {
+    const message = e instanceof Error ? e.message : "Gemini request failed";
+    const looksLikeQuota =
+      message.includes("Quota") ||
+      message.includes("RESOURCE_EXHAUSTED") ||
+      message.includes("429");
 
-  return NextResponse.json({ ok: true, model: modelName, text });
+    return NextResponse.json(
+      {
+        ok: false,
+        error: looksLikeQuota
+          ? "Gemini API quota/rate limit exceeded. Please try again later."
+          : "Gemini API request failed.",
+        details: message,
+      },
+      { status: looksLikeQuota ? 429 : 502 },
+    );
+  }
 }
 
